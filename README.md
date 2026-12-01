@@ -28,6 +28,10 @@ application updates use **YMODEM Application Upgrade**. See
 [Upload and Runtime Installation](https://github.com/hudec-iot/rtbus/wiki/Upload-and-Runtime-Installation)
 for setup and connection details.
 
+To query the installed runtime, send `@RTBUS:VERSION` followed by a newline on
+the primary Serial port. The maintenance CLI replies with a line such as
+`RUNTIME=0.0.14 ABI=15`.
+
 ## Build from Source
 
 Current active board profiles are `rak4631`, `rak3172p`, `rak3172t`,

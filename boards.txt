@@ -86,6 +86,7 @@ STM32WBA65.name=STM32WBA65 RTDuo (NUCLEO-WBA65RI)
 
 STM32WBA65.build.board=STM32WBA65
 STM32WBA65.build.core=stm32wba65
+STM32WBA65.build.variant=NUCLEO
 STM32WBA65.build.application.signing.key={runtime.platform.path}/system/secure/application-p256-private.key
 STM32WBA65.build.mcu=cortex-m33
 STM32WBA65.build.f_cpu=32000000L

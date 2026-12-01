@@ -22,6 +22,18 @@ if(CONFIG_RTBUS_LIB)
     services/rtbus_image.c
   )
 
+  if(CONFIG_RTBUS_NATIVE_SERVICE)
+    set(rtbus_version_file "${CMAKE_CURRENT_SOURCE_DIR}/../../../.version")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${rtbus_version_file}")
+    file(STRINGS "${rtbus_version_file}" rtbus_runtime_version LIMIT_COUNT 1)
+    string(REGEX REPLACE "[ \t\r\n]" "" rtbus_runtime_version "${rtbus_runtime_version}")
+    if(NOT rtbus_runtime_version MATCHES "^[0-9A-Za-z._-]+$" OR
+       rtbus_runtime_version MATCHES "^v")
+      message(FATAL_ERROR "Invalid RTBus release version in ${rtbus_version_file}")
+    endif()
+    target_compile_definitions(app PRIVATE RTBUS_RUNTIME_VERSION="${rtbus_runtime_version}")
+  endif()
+
   target_include_directories(app PRIVATE
     include
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../system/framework/abi/include

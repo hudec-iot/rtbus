@@ -1,0 +1,4 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+#define RTBUS_API_VERSION   15U
+#define RTBUS_API_MAGIC     0x52544150U

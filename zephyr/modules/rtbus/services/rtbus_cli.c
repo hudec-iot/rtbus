@@ -9,6 +9,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/atomic.h>
+#include <zephyr/sys/printk.h>
 #include <zephyr/sys/reboot.h>
 #include <zephyr/sys/util.h>
 #include <zephyr/sys/iterable_sections.h>
@@ -20,6 +21,7 @@
 #include <rtbus/ymodem.h>
 
 #include "runtime_abi.h"
+#include "runtime_api_slots.h"
 
 LOG_MODULE_REGISTER(rtbus_cli, LOG_LEVEL_INF);
 
@@ -54,6 +56,32 @@ static int rtbus_cli_test_handler(const char *args)
 RTBUS_CLI_COMMAND_DEFINE(rtbus_cli_test_command,
                          "TEST",
                          rtbus_cli_test_handler);
+
+static int rtbus_cli_version_handler(const char *args)
+{
+    char response[sizeof("RUNTIME=" RTBUS_RUNTIME_VERSION " ABI=4294967295\r\n")];
+    int len;
+
+    if (args[0] != '\0') {
+        LOG_ERR("Unsupported VERSION args: %s", args);
+        return -EINVAL;
+    }
+
+    len = snprintk(response, sizeof(response), "RUNTIME=%s ABI=%u\r\n",
+                    RTBUS_RUNTIME_VERSION, (unsigned int)RTBUS_API_VERSION);
+    if (len < 0 || (size_t)len >= sizeof(response) ||
+        rtbus_runtime_serial_write(RTBUS_SERIAL_PORT_0, (const uint8_t *)response,
+                                   (size_t)len) != (size_t)len) {
+        LOG_ERR("VERSION response write failed");
+        return -EIO;
+    }
+
+    return 0;
+}
+
+RTBUS_CLI_COMMAND_DEFINE(rtbus_cli_version_command,
+                         "VERSION",
+                         rtbus_cli_version_handler);
 
 static int rtbus_cli_dfu_handler(const char *args)
 {

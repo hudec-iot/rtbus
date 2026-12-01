@@ -41,7 +41,13 @@ arduino.clean:
 
 .PHONY: arduino.package.local
 arduino.package.local:
-	rm -rf $(ARDUINO_PACKAGE_DIR)
-	mkdir -p $(ARDUINO_PACKAGE_DIR)
-	tar --exclude='build' --exclude='build.*' --exclude='.key-backup*' --exclude='bootloader.hex' --exclude='runtime.signed.hex' --exclude='libraries/RTDuo/development' -cf - cores variants libraries system boards.txt platform.txt programmers.txt LICENSE NOTICE SOURCE_INFO.md THIRD_PARTY_NOTICES.md | tar -xf - -C $(ARDUINO_PACKAGE_DIR)
+	@set -eu; \
+	version="$$(sed -n '1{s/[[:space:]]//g;p;q;}' .version)"; \
+	case "$$version" in \
+		""|v*|*[!0-9A-Za-z._-]*) echo "Invalid Arduino package version: $$version" >&2; exit 1 ;; \
+	esac; \
+	rm -rf "$(ARDUINO_PACKAGE_DIR)"; \
+	mkdir -p "$(ARDUINO_PACKAGE_DIR)"; \
+	tar --exclude='build' --exclude='build.*' --exclude='.key-backup*' --exclude='bootloader.hex' --exclude='runtime.signed.hex' --exclude='libraries/RTDuo/development' -cf - cores variants libraries system boards.txt platform.txt programmers.txt LICENSE NOTICE SOURCE_INFO.md THIRD_PARTY_NOTICES.md | tar -xf - -C "$(ARDUINO_PACKAGE_DIR)"; \
+	printf '\nversion=%s\n' "$$version" >> "$(ARDUINO_PACKAGE_DIR)/platform.txt"
 	cp zephyr/application-signing.md "$(ARDUINO_PACKAGE_DIR)/APPLICATION_SIGNING.md"

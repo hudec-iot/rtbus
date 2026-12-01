@@ -3,7 +3,7 @@
 
 #include <pins.h>
 
-/* Logical IDs for the NUCLEO-WBA65RI Arduino Uno R3 connector. */
+/* NUCLEO-WBA65RI connector names refer to the selected core's pin IDs. */
 #define IO0 CPIN0
 #define IO1 CPIN1
 #define IO2 CPIN2
@@ -45,3 +45,7 @@
 #define A3 CPIN19
 #define A4 CPIN20
 #define A5 CPIN21
+
+#define AIN1 A1
+#define LED0 CPIN48
+#define LED1 CPIN49

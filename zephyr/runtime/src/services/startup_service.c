@@ -31,6 +31,21 @@ LOG_MODULE_REGISTER(startup_service, LOG_LEVEL_INF);
 
 #if defined(CONFIG_USB_DEVICE_STACK_NEXT) && \
     !defined(CONFIG_CDC_ACM_SERIAL_INITIALIZE_AT_BOOT)
+#define STARTUP_USB_HAS_CDC_CONSOLE \
+    (DT_HAS_CHOSEN(zephyr_console) && \
+     DT_NODE_HAS_COMPAT(DT_CHOSEN(zephyr_console), zephyr_cdc_acm_uart) && \
+     !DT_SAME_NODE(DT_CHOSEN(zephyr_console), STARTUP_APPLICATION_SERIAL_NODE))
+
+/* Keep the application as USB interface 0 regardless of devicetree instance order. */
+#if STARTUP_USB_HAS_CDC_CONSOLE && \
+    DT_SAME_NODE(STARTUP_APPLICATION_SERIAL_NODE, DT_INST(1, zephyr_cdc_acm_uart))
+#define STARTUP_USB_APP_CLASS "cdc_acm_1"
+#define STARTUP_USB_LOG_CLASS "cdc_acm_0"
+#else
+#define STARTUP_USB_APP_CLASS "cdc_acm_0"
+#define STARTUP_USB_LOG_CLASS "cdc_acm_1"
+#endif
+
 USBD_DEVICE_DEFINE(startup_usb_cdc_acm,
            DEVICE_DT_GET(DT_NODELABEL(zephyr_udc0)),
            STARTUP_USB_VID, STARTUP_USB_PID);
@@ -44,37 +59,48 @@ USBD_DESC_CONFIG_DEFINE(startup_usb_fs_desc, "FS Configuration");
 USBD_CONFIGURATION_DEFINE(startup_usb_fs_config, 0, 125,
               &startup_usb_fs_desc);
 
+USBD_DESC_CONFIG_DEFINE(startup_usb_hs_desc, "HS Configuration");
+USBD_CONFIGURATION_DEFINE(startup_usb_hs_config, 0, 125,
+              &startup_usb_hs_desc);
+
 static bool startup_usb_ready;
 static bool startup_usb_dtr_ready;
 static struct k_work_delayable startup_usb_dtr_work;
 
-static int startup_usb_register_cdc_acm(struct usbd_context *const uds_ctx)
+static int startup_usb_register_cdc_acm(struct usbd_context *const uds_ctx,
+                       enum usbd_speed speed,
+                       struct usbd_config_node *config)
 {
     int ret;
 
-    ret = usbd_add_configuration(uds_ctx, USBD_SPEED_FS,
-                     &startup_usb_fs_config);
+    ret = usbd_add_configuration(uds_ctx, speed, config);
     if (ret != 0) {
         LOG_ERR("USB add configuration failed: %d", ret);
         return ret;
     }
 
-    ret = usbd_register_class(uds_ctx, "cdc_acm_0", USBD_SPEED_FS, 1);
+    ret = usbd_register_class(uds_ctx, STARTUP_USB_APP_CLASS, speed, 1);
     if (ret != 0) {
-        LOG_ERR("USB register console CDC ACM failed: %d", ret);
+        LOG_ERR("USB register application CDC ACM failed: %d", ret);
         return ret;
     }
 
-#if DT_HAS_CHOSEN(zephyr_uart_mcumgr) && \
+#if STARTUP_USB_HAS_CDC_CONSOLE
+    ret = usbd_register_class(uds_ctx, STARTUP_USB_LOG_CLASS, speed, 1);
+    if (ret != 0) {
+        LOG_ERR("USB register runtime log CDC ACM failed: %d", ret);
+        return ret;
+    }
+#elif DT_HAS_CHOSEN(zephyr_uart_mcumgr) && \
     DT_NODE_HAS_COMPAT(DT_CHOSEN(zephyr_uart_mcumgr), zephyr_cdc_acm_uart)
-    ret = usbd_register_class(uds_ctx, "cdc_acm_1", USBD_SPEED_FS, 1);
+    ret = usbd_register_class(uds_ctx, "cdc_acm_1", speed, 1);
     if (ret != 0) {
         LOG_ERR("USB register mcumgr CDC ACM failed: %d", ret);
         return ret;
     }
 #endif
 
-    return usbd_device_set_code_triple(uds_ctx, USBD_SPEED_FS,
+    return usbd_device_set_code_triple(uds_ctx, speed,
                        USB_BCC_MISCELLANEOUS, 0x02, 0x01);
 }
 
@@ -104,7 +130,7 @@ static void startup_usb_dtr_work_handler(struct k_work *work)
         (void)uart_line_ctrl_set(uart_dev, UART_LINE_CTRL_DCD, 1);
         (void)uart_line_ctrl_set(uart_dev, UART_LINE_CTRL_DSR, 1);
         startup_usb_dtr_ready = true;
-        LOG_INF("USB console DTR ready");
+        LOG_INF("Application USB serial DTR ready");
     }
 }
 
@@ -143,7 +169,17 @@ static int startup_usb_init(void)
         return ret;
     }
 
-    ret = startup_usb_register_cdc_acm(&startup_usb_cdc_acm);
+    if (USBD_SUPPORTS_HIGH_SPEED &&
+        usbd_caps_speed(&startup_usb_cdc_acm) == USBD_SPEED_HS) {
+        ret = startup_usb_register_cdc_acm(&startup_usb_cdc_acm, USBD_SPEED_HS,
+                           &startup_usb_hs_config);
+        if (ret != 0) {
+            return ret;
+        }
+    }
+
+    ret = startup_usb_register_cdc_acm(&startup_usb_cdc_acm, USBD_SPEED_FS,
+                       &startup_usb_fs_config);
     if (ret != 0) {
         return ret;
     }
@@ -161,7 +197,7 @@ static int startup_usb_init(void)
     }
 
     if (!device_is_ready(uart_dev)) {
-        LOG_ERR("USB console UART not ready");
+        LOG_ERR("Application USB serial not ready");
         return -ENODEV;
     }
 

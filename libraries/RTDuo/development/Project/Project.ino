@@ -6,6 +6,7 @@
 
 
 /***** Project Example *****/ 
+// #define RTDUO_EXAMPLE
 // #include ROOT(.project/hx711/sample.ino)
 
 /***** BLE Example *****/ 
@@ -27,16 +28,16 @@ void setup() {
   delay(1000);
   Serial.println("RTDuo serial echo + @RTBUS CLI");
 
-  // pinMode(LED0, OUTPUT);
-  // pinMode(LED1, OUTPUT);
-  // digitalWrite(LED0, HIGH);
-  // digitalWrite(LED1, HIGH);
+  pinMode(LED0, OUTPUT);
+  pinMode(LED1, OUTPUT);
+  digitalWrite(LED0, HIGH);
+  digitalWrite(LED1, HIGH);
 
   
-  // pinMode(AIN1, OUTPUT);
-  // digitalWrite(AIN1, LOW);
-  // pinMode(IO2, OUTPUT);
-  // digitalWrite(IO2, LOW);
+  pinMode(AIN1, OUTPUT);
+  digitalWrite(AIN1, LOW);
+  pinMode(IO2, OUTPUT);
+  digitalWrite(IO2, LOW);
 }
 
 void loop() {

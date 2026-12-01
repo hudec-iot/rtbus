@@ -63,8 +63,7 @@ MCU := $(CPU) -mthumb $(FPU) $(FLOAT_ABI)
 
 OPT ?= -Os
 C_DEFS ?=
-C_INCLUDES ?= -I$(ABI_INCLUDE) -I$(FRAMEWORK_INCLUDE)
-
+C_INCLUDES ?= -I$(ABI_INCLUDE) -I$(FRAMEWORK_INCLUDE) 
 CFLAGS += $(MCU) $(C_DEFS) $(C_INCLUDES) $(OPT) -Wall -Wextra \
 	-ffreestanding -fdata-sections -ffunction-sections -fno-common
 LDFLAGS += -T $(LD_SCRIPT) -Map $(BUILD_DIR)/$(TARGET).map --gc-sections

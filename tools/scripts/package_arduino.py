@@ -472,6 +472,13 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    version = args.version
+    if version is None:
+        with (REPO_ROOT / ".version").open(encoding="utf-8") as stream:
+            version = "".join(stream.readline().split())
+    if version.startswith("v") or not re.fullmatch(r"[0-9A-Za-z._-]+", version):
+        parser.error(f"Invalid Arduino package version: {version!r}")
+
     # Fetch/validate before packaging. Never replace history with a fresh index
     # when a requested source is unavailable or malformed.
     previous = None
@@ -491,7 +498,6 @@ def main() -> int:
     base_url = args.base_url or file_base_url(output_dir)
 
     platform_props = read_properties(REPO_ROOT / "platform.txt")
-    version = args.version or platform_props.get("version", "0.1.0")
     platform_name = platform_props.get("name", "RTDuo Arduino Platform")
     archive_name = f"{args.architecture}-{version}.tar.gz"
     archive_path = output_dir / archive_name

@@ -17,7 +17,7 @@
         };
     };
     chosen {
-        /delete-property/ zephyr,console;
+        zephyr,console = &runtime_log_uart;
         /delete-property/ zephyr,uart-mcumgr;
         /delete-property/ zephyr,shell-uart;
         rtbus,application-serial = &cdc_acm_uart0;
@@ -70,6 +70,12 @@
     
     cdc_acm_uart0: cdc_acm_uart0 {
         compatible = "zephyr,cdc-acm-uart";
+        label = "RTBus Application";
+    };
+
+    runtime_log_uart: runtime-log-uart {
+        compatible = "zephyr,cdc-acm-uart";
+        label = "RTBus Runtime Log";
     };
 };
 

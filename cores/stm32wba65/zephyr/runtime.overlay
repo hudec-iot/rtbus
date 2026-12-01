@@ -2,9 +2,36 @@
 
 / {
 	chosen {
-		rtbus,application-serial = &usart1;
+		zephyr,console = &runtime_log_uart;
+		/delete-property/ zephyr,shell-uart;
+		rtbus,application-serial = &cdc_acm_uart0;
+		rtbus,application-serial1 = &usart1;
 		zephyr,code-partition = &runtime_partition;
 		zephyr,settings-partition = &storage_partition;
+	};
+
+	rtbus_native_gpio: rtbus-native-gpio {
+		compatible = "rtbus,native-gpio";
+
+		io2 {
+			rtbus,pin = <2>;
+			gpios = <&gpioe 0 GPIO_ACTIVE_HIGH>;
+		};
+
+		ain1 {
+			rtbus,pin = <17>;
+			gpios = <&gpioa 6 GPIO_ACTIVE_HIGH>;
+		};
+
+		led0 {
+			rtbus,pin = <48>;
+			gpios = <&gpiod 8 GPIO_ACTIVE_LOW>;
+		};
+
+		led1 {
+			rtbus,pin = <49>;
+			gpios = <&gpioc 4 GPIO_ACTIVE_LOW>;
+		};
 	};
 
 	runtime_key_memory: runtime-key-memory@8100000 {
@@ -12,6 +39,18 @@
 		reg = <0x08100000 0x2000>;
 		zephyr,memory-region = "RTBUS_KEY";
 		zephyr,memory-region-flags = "r";
+	};
+};
+
+&zephyr_udc0 {
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+		label = "RTBus Application";
+	};
+
+	runtime_log_uart: runtime-log-uart {
+		compatible = "zephyr,cdc-acm-uart";
+		label = "RTBus Runtime Log";
 	};
 };
 

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 #pragma once
 
-/* Logical application pin IDs shared with Arduino variants. */
+/* Core-owned application pin IDs used by the runtime GPIO map. */
 
 #define CPIN0 0U
 #define CPIN1 1U
@@ -25,3 +25,5 @@
 #define CPIN19 19U
 #define CPIN20 20U
 #define CPIN21 21U
+#define CPIN48 48U
+#define CPIN49 49U

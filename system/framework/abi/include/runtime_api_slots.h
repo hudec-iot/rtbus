@@ -5,8 +5,8 @@
 #ifndef RUNTIME_API_SLOTS_H_
 #define RUNTIME_API_SLOTS_H_
 
-#define RTBUS_API_MAGIC      0x52544150U
-#define RTBUS_API_VERSION    15U
+#include "../.version"
+
 #define RTBUS_ENOSYS         38
 #define RTBUS_EINVAL         22
 #define RTBUS_EMSGSIZE       90

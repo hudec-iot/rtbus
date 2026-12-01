@@ -1,5 +1,4 @@
 name=RTDuo Arduino Platform
-version=0.1.9
 
 compiler.path={runtime.tools.arm-zephyr-eabi.path}/bin/
 compiler.host.path={runtime.tools.tcc.path}/
