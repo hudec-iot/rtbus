@@ -161,7 +161,16 @@ static int enter_dfu(const char *port)
         fprintf(stderr, "Select the RTBus Application serial port or connect the target in ROM DFU.\n");
         return -1;
     }
-    if (serial_open(&serial, port, 115200) != 0) return -1;
+    if (!serial_port_present(port)) {
+        fprintf(stderr, "Selected serial port %s is not present. Select the current RTBus Application port in Arduino Tools > Port.\n",
+                port);
+        return -1;
+    }
+    if (serial_open(&serial, port, 115200) != 0) {
+        fprintf(stderr, "Cannot open %s. Close Serial Monitor and any other program using this port.\n",
+                port);
+        return -1;
+    }
     sleep_ms(300);
     result = serial_write_all(&serial, command, sizeof(command) - 1U);
 #ifndef _WIN32
@@ -193,7 +202,8 @@ static int receive(char *tool, char *serial, char *alt, uint32_t address,
 }
 
 static int download(char *tool, char *serial, char *alt, uint32_t address,
-                    const uint8_t *data, size_t size, char *scratch, int resets)
+                    const uint8_t *data, size_t size, char *scratch,
+                    const char *reset_log)
 {
     char location[48];
     char *args[] = { tool, "-d", DFU_ID, "-S", serial, "-a", alt,
@@ -205,8 +215,8 @@ static int download(char *tool, char *serial, char *alt, uint32_t address,
     result = fwrite(data, 1, size, file) == size ? 0 : -1;
     if (fclose(file) != 0 || result != 0) return -1;
     snprintf(location, sizeof(location), "0x%08lx%s", (unsigned long)address,
-             resets ? ":will-reset" : "");
-    return rtbus_run_process(args, NULL);
+             reset_log ? ":will-reset" : "");
+    return rtbus_run_process(args, reset_log);
 }
 
 static int verify_download(char *tool, char *serial, uint32_t address,
@@ -216,12 +226,130 @@ static int verify_download(char *tool, char *serial, uint32_t address,
     int result = -1;
 
     if (readback &&
-        download(tool, serial, "0", address, data, size, scratch, 0) == 0 &&
+        download(tool, serial, "0", address, data, size, scratch, NULL) == 0 &&
         receive(tool, serial, "0", address, readback, size, scratch) == 0 &&
         memcmp(data, readback, size) == 0) result = 0;
     if (result) fprintf(stderr, "Flash write or verification failed at 0x%08lx\n",
                         (unsigned long)address);
     free(readback);
+    return result;
+}
+
+static int query_runtime(const char *port)
+{
+    static const uint8_t command[] = "\r\n@RTBUS:VERSION\r\n";
+    struct serial_port serial;
+    char line[128];
+    size_t length = 0;
+    int dropping = 0;
+    int result = -1;
+
+    if (serial_open(&serial, port, 115200) != 0) return -1;
+    sleep_ms(300);
+    if (serial_write_all(&serial, command, sizeof(command) - 1U) == 0) {
+        int64_t deadline = now_ms() + 1000;
+        uint8_t byte;
+
+        for (;;) {
+            int64_t remaining = deadline - now_ms();
+
+            if (remaining <= 0 || serial_read_byte(&serial, &byte, (int)remaining) != 0)
+                break;
+            if (byte == '\r' || byte == '\n') {
+                line[length] = '\0';
+                if (!dropping && !strncmp(line, "RUNTIME=", 8) &&
+                    length > 8 && line[8] != ' ' && strstr(line + 8, " ABI=")) {
+                    puts(line);
+                    result = 0;
+                    break;
+                }
+                length = 0;
+                dropping = 0;
+            } else if (length < sizeof(line) - 1U) {
+                line[length++] = (char)byte;
+            } else {
+                dropping = 1;
+            }
+        }
+    }
+    serial_close(&serial);
+    return result;
+}
+
+static int unlock_log_has_reset_reply_loss(const char *path)
+{
+    char line[512];
+    int found = 0;
+    FILE *file = fopen(path, "r");
+
+    if (!file) return 0;
+    while (fgets(line, sizeof(line), file)) {
+        if (strstr(line, "Error during download get_status")) {
+            found = 1;
+            break;
+        }
+    }
+    fclose(file);
+    return found;
+}
+
+static void print_unlock_log(const char *path)
+{
+    char buffer[512];
+    size_t size;
+    FILE *file = fopen(path, "rb");
+
+    if (!file) return;
+    while ((size = fread(buffer, 1, sizeof(buffer), file)) != 0)
+        (void)fwrite(buffer, 1, size, stderr);
+    fclose(file);
+}
+
+static int restore_flash_boot(char *tool, char *serial, const char *port,
+                              uint8_t *options, char *scratch)
+{
+    char unlock_log[4096];
+    int write_result, result = -1;
+    unsigned int absent = 0;
+
+    if (make_temp(unlock_log) != 0) {
+        fprintf(stderr, "Flash verified, but cannot capture the Flash boot restore log.\n");
+        return -1;
+    }
+    puts("Runtime and public key verified; restoring Flash boot.");
+    options[3] |= 0x08U;
+    write_result = download(tool, serial, "1", OPTION_ADDRESS, options, OPTION_SIZE,
+                            scratch, unlock_log);
+    if (write_result == 0 || unlock_log_has_reset_reply_loss(unlock_log)) {
+        for (unsigned attempt = 0; attempt < 15; ++attempt) {
+            char attached[SERIAL_SIZE];
+            int found;
+
+            sleep_ms(1000);
+            found = list_target(tool, scratch, attached);
+            if (found < 0 || (found == 1 && !strcmp(serial, attached))) {
+                absent = 0;
+                continue;
+            }
+            if (++absent < 2) continue;
+
+            if (serial_port_present(port) && query_runtime(port) == 0) {
+                puts("Runtime upgrade complete.");
+                result = 0;
+                break;
+            }
+            if (!has_serial_port(port) && write_result == 0) {
+                puts("Flash verified and target left ROM DFU. No serial port was specified for the runtime version check.");
+                result = 0;
+                break;
+            }
+        }
+    }
+    if (result != 0) {
+        print_unlock_log(unlock_log);
+        fprintf(stderr, "Flash verified, but Flash boot could not be confirmed on the RTBus Application port.\n");
+    }
+    (void)remove(unlock_log);
     return result;
 }
 
@@ -275,25 +403,7 @@ static int upgrade(char *tool, const char *port, const uint8_t *key, char *scrat
     if (verify_download(tool, serial, KEY_ADDRESS, key,
                         ALIGNED_SIZE(RTBUS_KEY_PUBLIC_SIZE), scratch) != 0) return -1;
 
-    options[3] |= 0x08U;
-    if (download(tool, serial, "1", OPTION_ADDRESS, options, sizeof(options), scratch, 1) != 0)
-        fprintf(stderr, "Option-byte write lost its reply; checking exit from ROM DFU.\n");
-    for (unsigned attempt = 0, absent = 0; attempt < 10; ++attempt) {
-        char attached[SERIAL_SIZE];
-
-        sleep_ms(1000);
-        found = list_target(tool, scratch, attached);
-        if (!found || (found == 1 && strcmp(serial, attached))) {
-            if (++absent == 3) {
-                puts("Runtime and public key verified; target left ROM DFU.");
-                return 0;
-            }
-        } else {
-            absent = 0;
-        }
-    }
-    fprintf(stderr, "Runtime verified, but the target did not leave ROM DFU.\n");
-    return -1;
+    return restore_flash_boot(tool, serial, port, options, scratch);
 }
 
 int main(int argc, char **argv)

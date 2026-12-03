@@ -47,8 +47,10 @@ tools.jlink.erase.pattern="{cmd.path}" {flags} -x c -std=c99 -Wall -Wextra -Werr
 tools.jlink.bootloader.params.quiet=
 tools.jlink.bootloader.params.verbose=
 tools.jlink.bootloader.pattern="{cmd.path}" {flags} -x c -std=c99 -Wall -Wextra -Werror -O2 -run "{runtime.platform.path}/system/tcc/jlink_runtime.c" write "{client.path}" "{build.jlink.device}" "{server}" "{speed}" "{runtime.image}" "{build.application.signing.key}" "{build.rtbus.key.address}" "{build.rtbus.key.size}"
-tools.stm32wba_dfu.cmd.path={compiler.host.path}{compiler.host.cmd}
-tools.stm32wba_dfu.flags={compiler.host.flags}
+tools.stm32wba_dfu.cmd.path={runtime.tools.tcc.path}/bin/tcc
+tools.stm32wba_dfu.cmd.path.windows={runtime.tools.tcc.path}/tcc.exe
+tools.stm32wba_dfu.flags=-B{runtime.tools.tcc.path}/lib/tcc
+tools.stm32wba_dfu.flags.windows=
 tools.stm32wba_dfu.client.path={runtime.tools.dfu-util-0.11.0-arduino5.path}/dfu-util
 tools.stm32wba_dfu.client.path.windows={runtime.tools.dfu-util-0.11.0-arduino5.path}/dfu-util.exe
 tools.stm32wba_dfu.runtime.image={runtime.platform.path}/cores/{build.core}/firmware/runtime.hex

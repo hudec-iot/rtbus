@@ -125,8 +125,11 @@ its compiled default public key. It does not read the private key or install
 STM32WBA65 uses ROM USB DFU. The installer sends `@RTBUS:BOOT=UPGRADE` to a
 compatible running runtime, writes the populated runtime ranges and the
 derived public key at their Flash addresses, and checks both by reading them
-back. It restores Flash boot after verification. An interrupted download
-can be retried with the same board in ROM DFU.
+back. It restores Flash boot after verification, then checks
+`@RTBUS:VERSION` on the selected RTBus Application port. The ROM may reset
+before replying to the final option-byte write. The installer retains that
+DFU output and reports it if normal boot cannot be confirmed. An interrupted
+download can be retried with the same board in ROM DFU.
 
 ## Image contract
 
