@@ -1,4 +1,7 @@
-RAK4631.name=RAK4631 RTDuo
+menu.board=Board Model
+menu.runtime_upload=Runtime Upload Method
+
+RAK4631.name=RAK4631
 
 RAK4631.build.board=RAK4631
 RAK4631.build.core=rak4631
@@ -18,9 +21,11 @@ RAK4631.build.rtbus.key.size=0x1000
 RAK4631.build.jlink.device=nRF52840_xxAA
 RAK4631.upload.maximum_size=40832
 RAK4631.upload.maximum_data_size=8192
+RAK4631.menu.board.rak5005o=RAK5005-O
+RAK4631.menu.board.rak5005o.build.variant=RAK5005O
 
 
-RAK3172P.name=RAK3172P RTDuo
+RAK3172P.name=RAK3172P
 
 RAK3172P.build.board=RAK3172P
 RAK3172P.build.core=rak3172p
@@ -41,8 +46,10 @@ RAK3172P.build.rtbus.key.size=0x800
 RAK3172P.build.jlink.device=STM32WLE5CC
 RAK3172P.upload.maximum_size=40832
 RAK3172P.upload.maximum_data_size=4096
+RAK3172P.menu.board.rak5005o=RAK5005-O
+RAK3172P.menu.board.rak5005o.build.variant=RAK5005O
 
-RAK3172T.name=RAK3172T RTDuo
+RAK3172T.name=RAK3172T
 
 RAK3172T.build.board=RAK3172T
 RAK3172T.build.core=rak3172t
@@ -63,26 +70,10 @@ RAK3172T.build.rtbus.key.size=0x800
 RAK3172T.build.jlink.device=STM32WLE5CC
 RAK3172T.upload.maximum_size=40832
 RAK3172T.upload.maximum_data_size=4096
+RAK3172T.menu.board.rak5005o=RAK5005-O
+RAK3172T.menu.board.rak5005o.build.variant=RAK5005O
 
-RAK11720.name=RAK11720 RTDuo
-
-RAK11720.build.board=RAK11720
-RAK11720.build.core=rak11720
-RAK11720.build.application.signing.key={runtime.platform.path}/system/secure/application-p256-private.key
-RAK11720.build.variant=RAK5005O
-RAK11720.build.mcu=cortex-m4
-RAK11720.build.f_cpu=48000000L
-RAK11720.build.arch=APOLLO3
-
-RAK11720.upload.tool=ymodem_upload
-RAK11720.upload.protocol=ymodem
-RAK11720.upload.speed=115200
-RAK11720.program.tool=ymodem_upload
-RAK11720.program.speed=115200
-RAK11720.upload.maximum_size=40832
-RAK11720.upload.maximum_data_size=8192
-
-STM32WBA65.name=STM32WBA65 RTDuo (NUCLEO-WBA65RI)
+STM32WBA65.name=STM32WBA65
 
 STM32WBA65.build.board=STM32WBA65
 STM32WBA65.build.core=stm32wba65
@@ -102,8 +93,14 @@ STM32WBA65.build.rtbus.key.size=0x2000
 STM32WBA65.build.jlink.device=STM32WBA65RI
 STM32WBA65.upload.maximum_size=40832
 STM32WBA65.upload.maximum_data_size=8192
+STM32WBA65.menu.board.nucleo_wba65ri=NUCLEO-WBA65RI
+STM32WBA65.menu.board.nucleo_wba65ri.build.variant=NUCLEO
+STM32WBA65.menu.runtime_upload.usb_dfu=USB DFU
+STM32WBA65.menu.runtime_upload.usb_dfu.bootloader.tool=stm32wba_dfu
+STM32WBA65.menu.runtime_upload.jlink=J-Link
+STM32WBA65.menu.runtime_upload.jlink.bootloader.tool=jlink
 
-STM32WBA62.name=STM32WBA62 RTDuo (STM32WBA62PI)
+STM32WBA62.name=STM32WBA62
 
 STM32WBA62.build.board=STM32WBA62
 STM32WBA62.build.core=stm32wba62
@@ -122,8 +119,10 @@ STM32WBA62.build.rtbus.key.size=0x2000
 STM32WBA62.build.jlink.device=STM32WBA62PI
 STM32WBA62.upload.maximum_size=40832
 STM32WBA62.upload.maximum_data_size=8192
+STM32WBA62.menu.board.stm32wba62pi=STM32WBA62PI
 
-NUCLEO.name=NUCLEO-WBA65RI RTDuo
+NUCLEO.name=NUCLEO-WBA65RI
+NUCLEO.hide=true
 
 NUCLEO.build.board=NUCLEO
 NUCLEO.build.core=stm32wba65
@@ -143,8 +142,12 @@ NUCLEO.build.rtbus.key.size=0x2000
 NUCLEO.build.jlink.device=STM32WBA65RI
 NUCLEO.upload.maximum_size=40832
 NUCLEO.upload.maximum_data_size=8192
+NUCLEO.menu.board.nucleo_wba65ri=NUCLEO-WBA65RI
+NUCLEO.menu.board.nucleo_wba65ri.build.variant=NUCLEO
+NUCLEO.menu.runtime_upload.jlink=J-Link
+NUCLEO.menu.runtime_upload.jlink.bootloader.tool=jlink
 
-STM32L071.name=STM32L071 RTDuo (STM32L071KB)
+STM32L071.name=STM32L0
 
 STM32L071.build.board=STM32L071
 STM32L071.build.core=stm32l071
@@ -157,14 +160,19 @@ STM32L071.upload.protocol=ymodem
 STM32L071.upload.speed=115200
 STM32L071.program.tool=ymodem_upload
 STM32L071.program.speed=115200
-STM32L071.bootloader.tool=jlink
-STM32L071.build.rtbus.key.address=0x08017800
-STM32L071.build.rtbus.key.size=0x800
-STM32L071.build.jlink.device=STM32L071KB
 STM32L071.upload.maximum_size=16256
 STM32L071.upload.maximum_data_size=1024
+STM32L071.menu.board.stm32l071kb=STM32L071KB
+STM32L071.menu.board.stm32l071kb.bootloader.tool=jlink
+STM32L071.menu.board.stm32l071kb.build.rtbus.key.address=0x08017800
+STM32L071.menu.board.stm32l071kb.build.rtbus.key.size=0x800
+STM32L071.menu.board.stm32l071kb.build.jlink.device=STM32L071KB
+STM32L071.menu.board.rak2560p=RAK2560P
+STM32L071.menu.board.rak2560p.build.board=RAK2560P
+STM32L071.menu.board.rak2560p.build.variant=RAK2560P
 
-RAK2560P.name=RAK2560P RTDuo
+RAK2560P.name=RAK2560P
+RAK2560P.hide=true
 
 RAK2560P.build.board=RAK2560P
 RAK2560P.build.core=stm32l071
@@ -180,3 +188,5 @@ RAK2560P.program.tool=ymodem_upload
 RAK2560P.program.speed=115200
 RAK2560P.upload.maximum_size=16256
 RAK2560P.upload.maximum_data_size=1024
+RAK2560P.menu.board.rak2560p=RAK2560P
+RAK2560P.menu.board.rak2560p.build.variant=RAK2560P
