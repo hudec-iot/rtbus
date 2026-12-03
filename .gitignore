@@ -16,6 +16,8 @@ build*/
 *.o
 *.a
 *.d
+*.bat
+*.unstage.*
 TODO.md
 project.*
 /*.sh

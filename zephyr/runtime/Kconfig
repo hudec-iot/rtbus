@@ -17,6 +17,16 @@ config NORDIC_HV_REGOUT0_3V3
 	  REGOUT0 setting and use the default TCXO voltage from the board runtime
 	  overlay.
 
+config RTBUS_STM32WBA_ROM_BOOT
+	bool "Enter the STM32WBA65 ROM bootloader from the RTBus CLI"
+	depends on SOC_STM32WBA65XX && !TRUSTED_EXECUTION_NONSECURE
+	depends on RTBUS_RUNTIME_SERIAL_CLI_MUX && REBOOT
+	depends on USB_DEVICE_STACK_NEXT && !CDC_ACM_SERIAL_INITIALIZE_AT_BOOT
+	depends on USE_STM32_HAL_FLASH && USE_STM32_HAL_FLASH_EX
+	help
+	  BOOT requests a single ROM boot. BOOT=UPGRADE selects System Memory
+	  across resets until the host restores the Flash boot option.
+
 config RTBUS_NATIVE_API_TABLE_BASE
 	hex "RTBus native application API table base address"
 	default 0x2003FF00

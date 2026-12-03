@@ -63,8 +63,8 @@ scripts in `system/secure/`. Key backup directories are excluded from SDK archiv
 Select that private key for the application and for Arduino Burn Bootloader.
 
 After changing keys, rebuild the application and use **Tools > Burn Bootloader**
-with J-Link to reinstall the SDK runtime and the new public key. Users do
-not need Zephyr or a runtime compiler. The J-Link helper derives the public key
+to reinstall the SDK runtime and the new public key. Users do
+not need Zephyr or a runtime compiler. The installer derives the public key
 from the currently selected private key and writes it after loading runtime,
 before resetting and starting the MCU. `RTBUS_SIGNING_KEY`, when set, takes
 precedence over `build.application.signing.key` in both operations.
@@ -73,7 +73,7 @@ For profiles with P-256 verification enabled, the runtime target merges
 `zephyr/runtime/app-p256.conf` with the selected board configuration. Direct
 Zephyr builds for those profiles must merge the same fragment. Runtime reads
 its trusted key from `runtime_key_partition` on every verification, allowing
-J-Link to replace the linked default key without rebuilding runtime.
+the installer to replace the linked default key without rebuilding runtime.
 
 The STM32L071 profile omits P-256 verification to fit its SRAM budget. It uses
 the same packaged image format and checks the payload CRC before loading or
@@ -83,7 +83,7 @@ application.
 SDK maintainers must rebuild and distribute runtime once for this new Flash
 layout and key-reading implementation. Older prebuilt runtimes that embed their
 public key cannot gain this behavior by replacing the key file or HEX alone.
-Future key changes require J-Link reflashing, but no further Zephyr builds.
+Future key changes require reinstalling the runtime and key.
 
 ## Public-key Flash partition
 
@@ -114,13 +114,19 @@ the code and default key. There is no separate runtime packing command or TCC
 invocation. Runtime builds do not generate the application-side
 `runtime-public.pub` and `runtime-key.hex` artifacts.
 
-The Arduino Bootloader operation uses one J-Link Commander session to load the
+For J-Link profiles, the Arduino Bootloader operation uses one Commander session to load the
 SDK `runtime.hex` and then a freshly derived key HEX, replacing the default key
 with the application key. No whole-chip erase is used, and runtime HEX data is
 checked to stay within the runtime and reserved key partitions. The root
 `make jlink.download.runtime` target directly flashes `runtime.hex`, including
 its compiled default public key. It does not read the private key or install
 `runtime-key.hex`. An interrupted write may require repeating J-Link installation.
+
+STM32WBA65 uses ROM USB DFU. The installer sends `@RTBUS:BOOT=UPGRADE` to a
+compatible running runtime, writes the populated runtime ranges and the
+derived public key at their Flash addresses, and checks both by reading them
+back. It restores Flash boot after verification. An interrupted download
+can be retried with the same board in ROM DFU.
 
 ## Image contract
 

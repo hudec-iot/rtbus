@@ -5,6 +5,7 @@
 #include <string.h>
 #include <errno.h>
 #include <stdint.h>
+#include "host_process.h"
 #include "../framework/abi/include/rtbus_image_format.h"
 #define RTBUS_KEY_DERIVE_ONLY
 #include "crypto/signing.c"
@@ -108,60 +109,6 @@ static int loadfile(FILE *file, const char *path)
     return 1;
 }
 
-static int run(char **args)
-{
-#ifdef _WIN32
-    char command[32768], *out = command;
-    size_t remaining = sizeof(command);
-    STARTUPINFOA startup;
-    PROCESS_INFORMATION process;
-    DWORD code;
-    int i;
-    /* Quote according to the Windows argv rules, including trailing slashes. */
-    for (i = 0; args[i]; ++i) {
-        const char *p = args[i];
-        size_t slashes = 0;
-        if (strlen(p) * 2 + 4 >= remaining) return 1;
-        *out++ = '"';
-        while (*p) {
-            if (*p == '\\') { ++slashes; ++p; continue; }
-            if (*p == '"') {
-                size_t n = slashes * 2 + 1;
-                while (n--) *out++ = '\\';
-            } else {
-                while (slashes) { *out++ = '\\'; --slashes; }
-            }
-            slashes = 0;
-            *out++ = *p++;
-        }
-        while (slashes) { *out++ = '\\'; *out++ = '\\'; --slashes; }
-        *out++ = '"'; *out++ = ' ';
-        remaining = sizeof(command) - (size_t)(out - command);
-    }
-    *out = 0;
-    memset(&startup, 0, sizeof(startup));
-    memset(&process, 0, sizeof(process));
-    startup.cb = sizeof(startup);
-    if (!CreateProcessA(args[0], command, NULL, NULL, TRUE, 0, NULL, NULL,
-                        &startup, &process)) {
-        fprintf(stderr, "Cannot start J-Link client (Windows error %lu)\n",
-                (unsigned long)GetLastError());
-        return 1;
-    }
-    WaitForSingleObject(process.hProcess, INFINITE);
-    if (!GetExitCodeProcess(process.hProcess, &code)) code = 1;
-    CloseHandle(process.hThread); CloseHandle(process.hProcess);
-    return code == 0 ? 0 : 1;
-#else
-    int status;
-    pid_t pid = fork();
-    if (pid < 0) return 1;
-    if (!pid) { execv(args[0], args); perror("J-Link client"); _exit(127); }
-    if (waitpid(pid, &status, 0) < 0) return 1;
-    return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
-#endif
-}
-
 int main(int argc, char **argv)
 {
     char script[4096];
@@ -240,7 +187,7 @@ int main(int argc, char **argv)
     if (result) {
         args[0] = client; args[2] = argv[3];
         args[6] = argv[5]; args[8] = argv[4];
-        result = run(args);
+        result = rtbus_run_process(args, NULL);
     } else result = 1;
     remove(script);
     remove(key_hex);

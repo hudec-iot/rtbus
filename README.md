@@ -23,8 +23,11 @@ select your board. The package identity is `rtbus:rtduo:<board>`, for example
 
 The SDK includes public examples, a TCC-based P-256 signing tool, and a reference
 key pair under `system/secure/`, together with the key-generation scripts.
-Install the runtime through **Tools > Burn Bootloader** using J-Link;
-application updates use **YMODEM Application Upgrade**. See
+Install the runtime through **Tools > Burn Bootloader**. STM32WBA65 uses native
+USB DFU when the installed runtime supports `@RTBUS:BOOT=UPGRADE`. Select the
+RTBus Application COM port and connect only the intended STM32 DFU target.
+Windows needs a libusb-compatible DFU driver such as WinUSB. Other profiles use
+J-Link. Application updates use **YMODEM Application Upgrade**. See
 [Upload and Runtime Installation](https://github.com/hudec-iot/rtbus/wiki/Upload-and-Runtime-Installation)
 for setup and connection details.
 

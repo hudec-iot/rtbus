@@ -152,6 +152,25 @@ RTBUS_CLI_COMMAND_DEFINE(rtbus_cli_reboot_command,
                          "REBOOT",
                          rtbus_cli_reboot_handler);
 
+static int rtbus_cli_boot_handler(const char *args)
+{
+#if defined(rtbus_cli_rom_boot)
+    return rtbus_cli_rom_boot(args);
+#else
+    static const uint8_t response[] = "NOT SUPPORT\r\n";
+
+    ARG_UNUSED(args);
+    if (rtbus_runtime_serial_write(RTBUS_SERIAL_PORT_0, response,
+                                   sizeof(response) - 1U) != sizeof(response) - 1U) {
+        return -EIO;
+    }
+
+    return -ENOTSUP;
+#endif
+}
+
+RTBUS_CLI_COMMAND_DEFINE(rtbus_cli_boot_command, "BOOT", rtbus_cli_boot_handler);
+
 static void rtbus_cli_dispatch_line(void)
 {
     char *command_name;

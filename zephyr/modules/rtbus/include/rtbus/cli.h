@@ -18,6 +18,11 @@ struct rtbus_cli_command {
 
 void rtbus_cli_submit_byte(char byte);
 
+#if defined(CONFIG_RTBUS_STM32WBA_ROM_BOOT)
+#define rtbus_cli_rom_boot rtbus_cli_wba_rom_boot
+int rtbus_cli_rom_boot(const char *args);
+#endif
+
 #define RTBUS_CLI_COMMAND_DEFINE(_name, _command, _handler)                \
     const STRUCT_SECTION_ITERABLE(rtbus_cli_command, _name) = {            \
         .name = (_command),                                                \
