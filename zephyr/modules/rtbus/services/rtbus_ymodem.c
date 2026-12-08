@@ -31,6 +31,7 @@ LOG_MODULE_REGISTER(rtbus_ymodem, LOG_LEVEL_INF);
 #define YMODEM_PACKET_OVERHEAD 4U
 #define YMODEM_START_TIMEOUT_MS 30000
 #define YMODEM_BYTE_TIMEOUT_MS 3000
+#define YMODEM_HEADER_TIMEOUT_ATTEMPTS 4
 #define YMODEM_READY_INTERVAL_MS 1000
 
 static uint8_t ymodem_packet[YMODEM_BLOCK_1024 + YMODEM_PACKET_OVERHEAD];
@@ -57,21 +58,6 @@ static uint16_t ymodem_crc16(const uint8_t *data, size_t len)
 static void ymodem_put(uint32_t port, uint8_t byte)
 {
     (void)rtbus_runtime_serial_write(port, &byte, 1U);
-}
-
-static int ymodem_read_byte(uint32_t port, uint8_t *byte, int32_t timeout_ms)
-{
-    int64_t deadline = k_uptime_get() + timeout_ms;
-
-    while (k_uptime_get() < deadline) {
-        if (rtbus_runtime_serial_read(port, byte, 1U) == 1U) {
-            return 0;
-        }
-
-        k_sleep(K_MSEC(1));
-    }
-
-    return -ETIMEDOUT;
 }
 
 static int ymodem_read_exact(uint32_t port, uint8_t *data, size_t len,
@@ -101,19 +87,30 @@ static int ymodem_read_exact(uint32_t port, uint8_t *data, size_t len,
     return 0;
 }
 
-static int ymodem_wait_header(uint32_t port, uint8_t *header)
+static int ymodem_wait_header(uint32_t port, uint8_t *header, bool initial)
 {
-    int64_t deadline = k_uptime_get() + YMODEM_START_TIMEOUT_MS;
+    int64_t deadline = k_uptime_get() +
+                       (initial ? YMODEM_START_TIMEOUT_MS : YMODEM_BYTE_TIMEOUT_MS);
     int64_t next_ready = 0;
+    bool reported_unexpected = false;
 
     while (k_uptime_get() < deadline) {
-        if (k_uptime_get() >= next_ready) {
+        if (initial && k_uptime_get() >= next_ready) {
             ymodem_put(port, YMODEM_CRC);
             next_ready = k_uptime_get() + YMODEM_READY_INTERVAL_MS;
         }
 
         if (rtbus_runtime_serial_read(port, header, 1U) == 1U) {
-            return 0;
+            if (*header == YMODEM_SOH || *header == YMODEM_STX ||
+                *header == YMODEM_CAN || (!initial && *header == YMODEM_EOT)) {
+                return 0;
+            }
+            if (!reported_unexpected && *header != '\r' && *header != '\n') {
+                LOG_WRN("YMODEM ignored unexpected header byte 0x%02x",
+                        (unsigned int)*header);
+                reported_unexpected = true;
+            }
+            continue;
         }
 
         k_sleep(K_MSEC(1));
@@ -198,6 +195,7 @@ int rtbus_ymodem_recv(uint32_t port)
     size_t expected_size = 0U;
     size_t received_size = 0U;
     size_t write_len;
+    unsigned int header_timeouts = 0U;
     uint8_t expected_block = 1U;
     bool got_metadata = false;
     bool store_active = false;
@@ -216,10 +214,11 @@ int rtbus_ymodem_recv(uint32_t port)
         uint8_t header;
         uint8_t block_no;
 
-        if (!got_metadata) {
-            ret = ymodem_wait_header(port, &header);
-        } else {
-            ret = ymodem_read_byte(port, &header, YMODEM_BYTE_TIMEOUT_MS);
+        ret = ymodem_wait_header(port, &header, !got_metadata);
+        if (got_metadata && ret == -ETIMEDOUT &&
+            ++header_timeouts < YMODEM_HEADER_TIMEOUT_ATTEMPTS) {
+            ymodem_put(port, YMODEM_NAK);
+            continue;
         }
         if (ret != 0) {
             LOG_ERR("YMODEM header receive failed: %d", ret);
@@ -228,6 +227,7 @@ int rtbus_ymodem_recv(uint32_t port)
             }
             return ret;
         }
+        header_timeouts = 0U;
 
         if (header == YMODEM_CAN) {
             LOG_ERR("YMODEM canceled by sender");
@@ -273,9 +273,10 @@ int rtbus_ymodem_recv(uint32_t port)
             }
 
             ymodem_put(port, YMODEM_ACK);
-            ymodem_put(port, YMODEM_CRC);
 
             store_info.image_size = expected_size;
+            LOG_INF("YMODEM preparing image store");
+            int64_t store_started_ms = k_uptime_get();
             ret = rtbus_image_store_begin(&store_info);
             if (ret != 0) {
                 LOG_ERR("RTBus image store begin failed: %d", ret);
@@ -284,10 +285,13 @@ int rtbus_ymodem_recv(uint32_t port)
             }
 
             store_active = true;
+            LOG_INF("YMODEM image store ready after %lld ms",
+                    (long long)(k_uptime_get() - store_started_ms));
+            ymodem_put(port, YMODEM_CRC);
             continue;
         }
 
-        if (eot_seen && block_no == 0U) {
+        if (eot_seen && block_no == 0U && ymodem_data[0] == 0U) {
             ret = rtbus_image_store_finish(0);
             store_active = false;
             if (ret != 0) {
@@ -301,6 +305,14 @@ int rtbus_ymodem_recv(uint32_t port)
                     (unsigned int)received_size,
                     (unsigned int)expected_size);
             return 0;
+        }
+
+        if (block_no == (uint8_t)(expected_block - 1U)) {
+            ymodem_put(port, YMODEM_ACK);
+            if (received_size == 0U) {
+                ymodem_put(port, YMODEM_CRC);
+            }
+            continue;
         }
 
         if (block_no != expected_block) {

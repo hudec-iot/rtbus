@@ -17,7 +17,16 @@
 #include <zephyr/sys/crc.h>
 #include <zephyr/sys/util.h>
 
+#if defined(CONFIG_RTBUS_STM32WBA_FLASH_MANAGER_INIT)
+#include <zephyr/bluetooth/bluetooth.h>
+#endif
+
 LOG_MODULE_REGISTER(rtbus_image, LOG_LEVEL_INF);
+
+#if defined(CONFIG_RTBUS_STM32WBA_FLASH_MANAGER_INIT)
+/* The STM32WBA Flash Manager dispatches operations on this work queue. */
+int stm32wba_ble_ctlr_thread_init(void);
+#endif
 
 #define RTBUS_IMAGE_SIGNATURE_SIZE RTBUS_IMAGE_P256_SIGNATURE_SIZE
 #define RTBUS_IMAGE_SLOT_AREA_ID PARTITION_ID(component_slot_partition)
@@ -379,6 +388,18 @@ int rtbus_image_store_begin(const struct rtbus_image_store_info *info)
         rtbus_image_store_reset();
         return -EINVAL;
     }
+
+#if defined(CONFIG_RTBUS_STM32WBA_FLASH_MANAGER_INIT)
+    /* A ready BLE host already has the queue needed by Flash Manager. */
+    if (!bt_is_ready()) {
+        rc = stm32wba_ble_ctlr_thread_init();
+        if (rc != 0) {
+            flash_area_close(area);
+            rtbus_image_store_reset();
+            return rc;
+        }
+    }
+#endif
 
     rc = flash_area_flatten(area, 0, area->fa_size);
     if (rc != 0) {

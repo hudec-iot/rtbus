@@ -41,6 +41,14 @@ config RTBUS_NATIVE_SERVICE
       installs the existing runtime ABI table, and runs the native application
       thread.
 
+config RTBUS_STM32WBA_FLASH_MANAGER_INIT
+    bool "Prepare the STM32WBA Flash Manager work queue for application upgrades"
+    depends on RTBUS_NATIVE_SERVICE
+    depends on SOC_STM32WBA65XX && BT_STM32WBA
+    help
+      Initialize the Flash Manager work queue before erasing the application
+      image when the Bluetooth host has not started.
+
 config RTBUS_NATIVE_EVENT_QUEUE_DEPTH
     int "Native application event queue depth"
     depends on RTBUS_NATIVE_SERVICE

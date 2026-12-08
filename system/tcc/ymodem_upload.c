@@ -23,6 +23,8 @@
 #define YMODEM_BLOCK_1024 1024U
 #define READY_TIMEOUT_MS 15000
 #define PACKET_TIMEOUT_MS 10000
+#define RESPONSE_WAIT_ATTEMPTS 3
+#define PACKET_SEND_ATTEMPTS 3
 #define FINAL_TIMEOUT_MS 1500
 
 static const char *base_name(const char *path)
@@ -63,27 +65,43 @@ static void serial_drain(struct serial_port *serial)
     }
 }
 
-static int wait_byte(struct serial_port *serial, uint8_t expected,
-                     int timeout_ms)
+static int wait_response(struct serial_port *serial, uint8_t expected,
+                         int timeout_ms, int retry_on_nak)
 {
     uint8_t byte;
-    int64_t deadline = now_ms() + timeout_ms;
 
-    while (now_ms() < deadline) {
-        if (serial_read_byte(serial, &byte, SERIAL_READ_SLICE_MS) != 0) {
-            continue;
+    for (int attempt = 1; attempt <= RESPONSE_WAIT_ATTEMPTS; attempt++) {
+        int64_t deadline = now_ms() + timeout_ms;
+
+        while (now_ms() < deadline) {
+            if (serial_read_byte(serial, &byte, SERIAL_READ_SLICE_MS) != 0) {
+                continue;
+            }
+            if (byte == expected) {
+                return 0;
+            }
+            if (byte == YMODEM_CAN) {
+                fprintf(stderr, "remote canceled transfer\n");
+                return -1;
+            }
+            if (retry_on_nak && byte == YMODEM_NAK) {
+                return 1;
+            }
         }
-        if (byte == expected) {
-            return 0;
-        }
-        if (byte == YMODEM_CAN) {
-            fprintf(stderr, "remote canceled transfer\n");
-            return -1;
+        if (attempt < RESPONSE_WAIT_ATTEMPTS) {
+            fprintf(stderr, "still waiting for 0x%02x (%d/%d)\n",
+                    expected, attempt, RESPONSE_WAIT_ATTEMPTS);
         }
     }
 
     fprintf(stderr, "timeout waiting for 0x%02x\n", expected);
     return -1;
+}
+
+static int wait_byte(struct serial_port *serial, uint8_t expected,
+                     int timeout_ms)
+{
+    return wait_response(serial, expected, timeout_ms, 0);
 }
 
 static int wait_ready_and_crc(struct serial_port *serial, int timeout_ms)
@@ -196,6 +214,26 @@ static int send_packet(struct serial_port *serial, uint8_t start,
     return 0;
 }
 
+static int send_packet_with_retry(struct serial_port *serial, uint8_t start,
+                                  uint8_t block_no, const uint8_t *data,
+                                  size_t len)
+{
+    for (int attempt = 1; attempt <= PACKET_SEND_ATTEMPTS; attempt++) {
+        if (send_packet(serial, start, block_no, data, len) != 0) {
+            return -1;
+        }
+
+        int ret = wait_response(serial, YMODEM_ACK, PACKET_TIMEOUT_MS, 1);
+        if (ret <= 0) {
+            return ret;
+        }
+        fprintf(stderr, "YMODEM block %u received NAK (%d/%d)\n",
+                (unsigned int)block_no, attempt, PACKET_SEND_ATTEMPTS);
+    }
+
+    return -1;
+}
+
 static int send_ymodem(struct serial_port *serial, const char *path,
                        const uint8_t *data, size_t size)
 {
@@ -208,8 +246,8 @@ static int send_ymodem(struct serial_port *serial, const char *path,
     memset(packet, 0, YMODEM_BLOCK_128);
     snprintf((char *)packet, YMODEM_BLOCK_128, "%s%c%lu",
              base_name(path), '\0', (unsigned long)size);
-    if (send_packet(serial, YMODEM_SOH, 0, packet, YMODEM_BLOCK_128) != 0 ||
-        wait_byte(serial, YMODEM_ACK, PACKET_TIMEOUT_MS) != 0 ||
+    if (send_packet_with_retry(serial, YMODEM_SOH, 0, packet,
+                               YMODEM_BLOCK_128) != 0 ||
         wait_byte(serial, YMODEM_CRC, PACKET_TIMEOUT_MS) != 0) {
         return -1;
     }
@@ -224,9 +262,8 @@ static int send_ymodem(struct serial_port *serial, const char *path,
         memset(packet, 0x1a, sizeof(packet));
         memcpy(packet, data + offset, chunk);
 
-        if (send_packet(serial, YMODEM_STX, block_no, packet,
-                        YMODEM_BLOCK_1024) != 0 ||
-            wait_byte(serial, YMODEM_ACK, PACKET_TIMEOUT_MS) != 0) {
+        if (send_packet_with_retry(serial, YMODEM_STX, block_no, packet,
+                                   YMODEM_BLOCK_1024) != 0) {
             return -1;
         }
 
@@ -250,8 +287,8 @@ static int send_ymodem(struct serial_port *serial, const char *path,
     }
 
     memset(packet, 0, YMODEM_BLOCK_128);
-    if (send_packet(serial, YMODEM_SOH, 0, packet, YMODEM_BLOCK_128) != 0 ||
-        wait_byte(serial, YMODEM_ACK, PACKET_TIMEOUT_MS) != 0) {
+    if (send_packet_with_retry(serial, YMODEM_SOH, 0, packet,
+                               YMODEM_BLOCK_128) != 0) {
         return -1;
     }
 
