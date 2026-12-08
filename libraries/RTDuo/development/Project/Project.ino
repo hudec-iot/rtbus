@@ -10,7 +10,8 @@
 // #include ROOT(.project/hx711/sample.ino)
 
 /***** BLE Example *****/ 
-// #include ROOT(libraries/RTDuo/examples/BLE/Peripheral.ino)
+// #define RTDUO_EXAMPLE
+// #include ROOT(libraries/RTDuo/examples/BLE/Peripheral/Peripheral.ino)
 
 /***** IO Example *****/ 
 // #include ROOT(libraries/RTDuo/examples/IO/Analog/Analog.ino)

@@ -18,6 +18,7 @@ build*/
 *.d
 *.bat
 *.unstage.*
+*.jlinklog
 TODO.md
 project.*
 /*.sh

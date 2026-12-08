@@ -24,6 +24,7 @@ BOARD_PROFILE_PROMPT_GOALS := \
 	application.clean \
 	jlink.erase \
 	jlink.rttlog \
+	jlink.capture \
 	jlink.download.runtime \
 	jlink.download.application
 
