@@ -35,7 +35,7 @@ static int read_public_key(uint8_t public_key[RTBUS_KEY_PUBLIC_SIZE])
         flash_area_close(area);
         return -EINVAL;
     }
-    rc = flash_area_read(area, 0, public_key, RTBUS_KEY_PUBLIC_SIZE);
+    rc = rtbus_image_flash_read(area, 0, public_key, RTBUS_KEY_PUBLIC_SIZE);
     flash_area_close(area);
     if (rc != 0) return rc;
     if (public_key[0] != 0x04) return -EACCES;
@@ -87,7 +87,7 @@ int rtbus_image_verify(const struct flash_area *area, size_t signed_size)
     while (offset < signed_size) {
         size_t len = MIN(sizeof(buf), signed_size - offset);
 
-        rc = flash_area_read(area, (off_t)offset, buf, len);
+        rc = rtbus_image_flash_read(area, (off_t)offset, buf, len);
         if (rc != 0) {
             goto out;
         }
@@ -102,7 +102,7 @@ int rtbus_image_verify(const struct flash_area *area, size_t signed_size)
     if (status != PSA_SUCCESS) {
         goto out;
     }
-    rc = flash_area_read(area, (off_t)signed_size, signature, sizeof(signature));
+    rc = rtbus_image_flash_read(area, (off_t)signed_size, signature, sizeof(signature));
     if (rc != 0) {
         goto out;
     }

@@ -3,15 +3,14 @@
  */
 
 #include "rtbus_image.h"
-#ifdef CONFIG_RTBUS_IMAGE_VERIFY_P256
 #include "rtbus_image_verify.h"
-#endif
 
 #include <errno.h>
 #include <string.h>
 
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
+#include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/storage/flash_map.h>
 #include <zephyr/sys/crc.h>
@@ -71,6 +70,55 @@ struct rtbus_image_store_context {
 
 static struct rtbus_image_store_context store_ctx;
 
+/* Limit scheduler locking to one Flash operation. Interrupts remain enabled,
+ * and Flash Manager can run when the calling thread blocks.
+ */
+static inline void rtbus_image_flash_lock(void)
+{
+#if defined(CONFIG_SOC_STM32WBA65XX)
+    k_sched_lock();
+#endif
+}
+
+static inline void rtbus_image_flash_unlock(void)
+{
+#if defined(CONFIG_SOC_STM32WBA65XX)
+    k_sched_unlock();
+#endif
+}
+
+int rtbus_image_flash_read(const struct flash_area *area,
+                           off_t offset, void *data, size_t len)
+{
+    int rc;
+
+    rtbus_image_flash_lock();
+    rc = flash_area_read(area, offset, data, len);
+    rtbus_image_flash_unlock();
+    return rc;
+}
+
+static inline int rtbus_image_flash_write(const struct flash_area *area,
+                                          off_t offset, const void *data, size_t len)
+{
+    int rc;
+
+    rtbus_image_flash_lock();
+    rc = flash_area_write(area, offset, data, len);
+    rtbus_image_flash_unlock();
+    return rc;
+}
+
+static inline int rtbus_image_flash_flatten(const struct flash_area *area)
+{
+    int rc;
+
+    rtbus_image_flash_lock();
+    rc = flash_area_flatten(area, 0, area->fa_size);
+    rtbus_image_flash_unlock();
+    return rc;
+}
+
 static int rtbus_image_open_slot(const struct flash_area **area)
 {
     return flash_area_open(RTBUS_IMAGE_SLOT_AREA_ID, area);
@@ -112,7 +160,7 @@ static int rtbus_image_store_read(size_t offset, void *data, size_t size)
         return -EINVAL;
     }
 
-    return flash_area_read(store_ctx.flash_area, (off_t)offset, data, size);
+    return rtbus_image_flash_read(store_ctx.flash_area, (off_t)offset, data, size);
 }
 
 static int rtbus_image_read_header_from_area(const struct flash_area *area,
@@ -124,7 +172,7 @@ static int rtbus_image_read_header_from_area(const struct flash_area *area,
         return -EINVAL;
     }
 
-    rc = flash_area_read(area, 0, header, sizeof(*header));
+    rc = rtbus_image_flash_read(area, 0, header, sizeof(*header));
     if (rc != 0) {
         return rc;
     }
@@ -179,7 +227,7 @@ static int rtbus_image_calculate_payload_crc(const struct flash_area *area,
     while (offset < payload_size) {
         size_t read_len = MIN(sizeof(buf), payload_size - offset);
 
-        rc = flash_area_read(area, RTBUS_IMAGE_HEADER_SIZE + offset, buf, read_len);
+        rc = rtbus_image_flash_read(area, RTBUS_IMAGE_HEADER_SIZE + offset, buf, read_len);
         if (rc != 0) {
             return rc;
         }
@@ -253,12 +301,12 @@ static int rtbus_image_commit_store_to_slot(void)
         return -EINVAL;
     }
 
-    rc = flash_area_flatten(area, 0, area->fa_size);
+    rc = rtbus_image_flash_flatten(area);
     while (rc == 0 && offset < store_ctx.expected_size) {
         size_t read_len = MIN(sizeof(buf), store_ctx.expected_size - offset);
         size_t write_len = ROUND_UP(read_len, slot_align);
 
-        rc = flash_area_read(store_ctx.flash_area, (off_t)offset, buf, read_len);
+        rc = rtbus_image_flash_read(store_ctx.flash_area, (off_t)offset, buf, read_len);
         if (rc != 0) {
             break;
         }
@@ -267,7 +315,7 @@ static int rtbus_image_commit_store_to_slot(void)
             memset(buf + read_len, 0xff, write_len - read_len);
         }
 
-        rc = flash_area_write(area, (off_t)offset, buf, write_len);
+        rc = rtbus_image_flash_write(area, (off_t)offset, buf, write_len);
         offset += read_len;
     }
 
@@ -301,10 +349,10 @@ static int rtbus_image_store_flush_flash(bool final)
     memset(store_ctx.flash_pending + store_ctx.flash_pending_len, 0xff,
            write_len - store_ctx.flash_pending_len);
 
-    rc = flash_area_write(store_ctx.flash_area,
-                          (off_t)store_ctx.flash_write_offset,
-                          store_ctx.flash_pending,
-                          write_len);
+    rc = rtbus_image_flash_write(store_ctx.flash_area,
+                                 (off_t)store_ctx.flash_write_offset,
+                                 store_ctx.flash_pending,
+                                 write_len);
     if (rc != 0) {
         return rc;
     }
@@ -401,7 +449,7 @@ int rtbus_image_store_begin(const struct rtbus_image_store_info *info)
     }
 #endif
 
-    rc = flash_area_flatten(area, 0, area->fa_size);
+    rc = rtbus_image_flash_flatten(area);
     if (rc != 0) {
         flash_area_close(area);
         rtbus_image_store_reset();
@@ -620,7 +668,7 @@ int rtbus_image_read_payload(size_t offset, uint8_t *data, size_t size,
     }
 
     len = MIN(size, header.payload_size - offset);
-    rc = flash_area_read(area, RTBUS_IMAGE_HEADER_SIZE + offset, data, len);
+    rc = rtbus_image_flash_read(area, RTBUS_IMAGE_HEADER_SIZE + offset, data, len);
     flash_area_close(area);
     if (rc != 0) {
         return rc;
