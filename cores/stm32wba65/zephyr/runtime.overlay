@@ -43,6 +43,7 @@
 };
 
 &zephyr_udc0 {
+	maximum-speed = "full-speed";
 	cdc_acm_uart0: cdc_acm_uart0 {
 		compatible = "zephyr,cdc-acm-uart";
 		label = "RTBus Application";
