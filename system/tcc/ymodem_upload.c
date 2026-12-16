@@ -106,6 +106,7 @@ static int wait_byte(struct serial_port *serial, uint8_t expected,
 
 static int wait_ready_and_crc(struct serial_port *serial, int timeout_ms)
 {
+    static const char ready[] = "READY\r\n";
     char window[96];
     size_t used = 0;
     uint8_t byte;
@@ -121,10 +122,8 @@ static int wait_ready_and_crc(struct serial_port *serial, int timeout_ms)
         fputc(byte, stdout);
         fflush(stdout);
 
-        if (byte == YMODEM_CRC) {
-            if (!saw_ready) {
-                printf("\nYMODEM receiver ready\n");
-            }
+        if (saw_ready && byte == YMODEM_CRC) {
+            printf("\nYMODEM receiver ready\n");
             return 0;
         }
 
@@ -137,7 +136,7 @@ static int wait_ready_and_crc(struct serial_port *serial, int timeout_ms)
             window[sizeof(window) - 1U] = '\0';
         }
 
-        if (strstr(window, "READY") != NULL) {
+        if (strstr(window, ready) != NULL) {
             saw_ready = 1;
         }
         if (strstr(window, "ERROR") != NULL) {
@@ -146,7 +145,8 @@ static int wait_ready_and_crc(struct serial_port *serial, int timeout_ms)
         }
     }
 
-    fprintf(stderr, "timeout waiting for DFU READY or YMODEM CRC\n");
+    fprintf(stderr, "timeout waiting for %s\n",
+            saw_ready ? "YMODEM CRC request" : "DFU READY");
     return -1;
 }
 
@@ -193,21 +193,19 @@ static int wait_final_status(struct serial_port *serial, int timeout_ms)
 static int send_packet(struct serial_port *serial, uint8_t start,
                        uint8_t block_no, const uint8_t *data, size_t len)
 {
-    uint8_t header[3];
-    uint8_t crc_bytes[2];
-    uint16_t crc;
+    uint8_t packet[3U + YMODEM_BLOCK_1024 + 2U];
+    uint16_t crc = crc16_xmodem(data, len);
 
-    header[0] = start;
-    header[1] = block_no;
-    header[2] = (uint8_t)~block_no;
-    crc = crc16_xmodem(data, len);
-    crc_bytes[0] = (uint8_t)(crc >> 8);
-    crc_bytes[1] = (uint8_t)crc;
+    packet[0] = start;
+    packet[1] = block_no;
+    packet[2] = (uint8_t)~block_no;
+    memcpy(&packet[3], data, len);
+    packet[3U + len] = (uint8_t)(crc >> 8);
+    packet[4U + len] = (uint8_t)crc;
 
-    if (serial_write_all(serial, header, sizeof(header)) != 0 ||
-        serial_write_all(serial, data, len) != 0 ||
-        serial_write_all(serial, crc_bytes, sizeof(crc_bytes)) != 0) {
-        fprintf(stderr, "serial write failed\n");
+    if (serial_write_all(serial, packet, len + 5U) != 0) {
+        fprintf(stderr, "serial write failed for YMODEM block %u\n",
+                (unsigned int)block_no);
         return -1;
     }
 

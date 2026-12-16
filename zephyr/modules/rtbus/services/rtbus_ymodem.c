@@ -78,6 +78,8 @@ static int ymodem_read_exact(uint32_t port, uint8_t *data, size_t len,
         }
 
         if (k_uptime_get() >= deadline) {
+            LOG_WRN("YMODEM packet body timed out after %zu/%zu bytes",
+                    received, len);
             return -ETIMEDOUT;
         }
 

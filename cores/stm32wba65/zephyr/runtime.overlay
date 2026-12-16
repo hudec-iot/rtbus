@@ -46,6 +46,7 @@
 	cdc_acm_uart0: cdc_acm_uart0 {
 		compatible = "zephyr,cdc-acm-uart";
 		label = "RTBus Application";
+		rx-fifo-size = <2048>;
 	};
 
 	runtime_log_uart: runtime-log-uart {
