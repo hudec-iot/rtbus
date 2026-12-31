@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #include "HardwareSerial.h"
-#include "RTDuo.h"
+#include <RTDuo.h>
 #include "pins_arduino.h"
 #include "arduino_compat.h"
 

@@ -6,6 +6,7 @@
 		/delete-property/ zephyr,shell-uart;
 		rtbus,application-serial = &cdc_acm_uart0;
 		rtbus,application-serial1 = &usart1;
+		rtbus,application-spi = &arduino_spi;
 		zephyr,code-partition = &runtime_partition;
 		zephyr,settings-partition = &storage_partition;
 	};
@@ -16,6 +17,11 @@
 		io2 {
 			rtbus,pin = <2>;
 			gpios = <&gpioe 0 GPIO_ACTIVE_HIGH>;
+		};
+
+		io10 {
+			rtbus,pin = <10>;
+			gpios = <&gpiob 9 GPIO_ACTIVE_HIGH>;
 		};
 
 		ain1 {
@@ -40,6 +46,12 @@
 		zephyr,memory-region = "RTBUS_KEY";
 		zephyr,memory-region-flags = "r";
 	};
+};
+
+/* Arduino controls D10/PB9 as GPIO, independently of SPI transfers. */
+&arduino_spi {
+	status = "okay";
+	pinctrl-0 = <&spi2_sck_pb10 &spi2_miso_pa9 &spi2_mosi_pc3>;
 };
 
 &zephyr_udc0 {

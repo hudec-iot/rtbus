@@ -6,7 +6,6 @@
 
 
 /***** Project Example *****/ 
-// #define RTDUO_EXAMPLE
 // #include ROOT(.project/hx711/sample.ino)
 
 /***** BLE Example *****/ 
@@ -20,6 +19,12 @@
 /***** Interface Example *****/ 
 // #include ROOT(libraries/RTDuo/examples/Interface/Scale/Scale.ino)
 // #include ROOT(libraries/RTDuo/examples/Interface/Serial/Serial.ino)
+// #include ROOT(libraries/RTDuo/examples/Ethernet/W5500/TcpHandshake/TcpHandshake.ino)
+
+/***** PLC Example *****/ 
+// #include ROOT(libraries/RTDuo/examples/PLC/OMRON/memory_read/memory_read.ino)
+// #include ROOT(libraries/RTDuo/examples/PLC/OMRON/memory_write/memory_write.ino)
+
 
 #ifndef RTDUO_EXAMPLE
 

@@ -13,3 +13,15 @@ void *memcpy(void *restrict destination, const void *restrict source, size_t siz
 
     return destination;
 }
+
+void *memset(void *destination, int value, size_t size)
+{
+    /* Keep the compiler from folding this loop into a call to memset. */
+    volatile unsigned char *out = destination;
+
+    for (size_t i = 0; i < size; ++i) {
+        out[i] = (unsigned char)value;
+    }
+
+    return destination;
+}

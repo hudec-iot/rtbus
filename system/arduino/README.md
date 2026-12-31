@@ -6,7 +6,10 @@ include the matching shared header or source, so Arduino continues to discover
 and compile sources through its selected core. Do not also compile the shared
 sources as a separate source set: that would duplicate definitions.
 
-- `Arduino.h`, `RTDuo.h`, `HardwareSerial.h`: public API headers.
+- `Arduino.h` and `HardwareSerial.h` provide the shared Arduino API.
+- `libraries/RTDuo/src/RTDuo.h` is the single RTDuo public header.
+  `platform.txt` adds its directory to the include path for every Arduino core.
+  `Arduino.h` includes it so sketches can also use the runtime API directly.
 - `arduino_compat.h`: basic types, constants, bit/math helpers, and character utilities.
 - `wiring_time.c`, `wiring_digital.cpp`: adapters for runtime ABI calls.
 - `wiring_math.cpp`: application-local math and pseudo-random helpers.
@@ -184,7 +187,30 @@ headers; in-band CLI uploads are then unavailable. Serial1 has no CLI routing.
 With multiplexing enabled, Serial.end() discards application RX data while
 keeping the runtime maintenance receiver active.
 
-PWM, tone/noTone, Wire/SPI, and complete application libc/libm integration
+On STM32WBA65, include `<SPI.h>` for SPI2 on D13 (SCK), D11 (MOSI)
+and D12 (MISO). Configure D10 (PB9) as OUTPUT and drive it HIGH before
+use. Drive it LOW/HIGH around transfers as required by the peripheral.
+Use SPI.begin() once. The single native application thread selects settings
+with beginTransaction(SPISettings(hz, order, mode)). The driver applies
+them on transfer. endTransaction() restores 4 MHz, MSBFIRST, SPI_MODE0.
+SPI.end() disables the application interface and leaves Zephyr in control
+of the pins. Transactions do not lock the bus across callbacks.
+Check SPI.lastError() after each call for a negative error code.
+Buffer transfers replace the transmitted bytes with received bytes.
+SPI.begin() and each synchronous transfer use rtbus_post_wait_result()
+to submit one descriptor to RTBUS_TASK_RUNTIME_SPI. The task writes back
+the result after the transfer. A missing task returns -RTBUS_ENOTSUP.
+Rebuild the runtime and SPI sketches together when migrating from the
+direct SPI slot to the task interface.
+The `Ethernet/W5500FinsTcpHandshake` example uses D10–D13. Remove the D11–D12 jumper and connect
+Ethernet. Use a dedicated module. Check that 192.168.1.3/24 and the locally
+administered MAC 02:52:54:42:00:03 are free before uploading. The sketch
+programs the module and uses socket 0 to contact 192.168.1.10 on TCP port
+9600. It requests automatic FINS node allocation, prints both nodes and
+closes the connection. It retries failed connections after five seconds.
+Reset to repeat a successful handshake. No PLC memory commands are sent.
+
+PWM, tone/noTone, Wire, and complete application libc/libm integration
 remain separate work requiring board/peripheral decisions. No placeholder
 success implementations are provided for these missing capabilities.
 

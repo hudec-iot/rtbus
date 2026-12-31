@@ -9,6 +9,61 @@
 
 #include <rtbus/runtime_serial.h>
 
+#include "native_spi.h"
+
+static bool native_result_addr_valid(uint32_t result_addr);
+static atomic_t native_spi_generation;
+static bool native_spi_wait;
+
+BUILD_ASSERT(sizeof(struct native_spi_post) <= NATIVE_RTBUS_POST_PAYLOAD_MAX,
+             "SPI descriptor exceeds native post budget");
+
+static int native_prepare_spi_post(struct native_rtbus_post_msg *msg)
+{
+    struct native_spi_post post;
+    if (msg->ctx_id != APPLICATION_RUNTIME_SPI_TRANSFER ||
+        msg->payload_len != sizeof(post.req)) {
+        return -EINVAL;
+    }
+    memcpy(&post.req, msg->payload, sizeof(post.req));
+    if (!native_result_addr_valid(post.req.result_addr)) {
+        return -EINVAL;
+    }
+    uintptr_t addr = post.req.data_addr;
+    size_t size = post.req.size;
+    uintptr_t stack = (uintptr_t)K_THREAD_STACK_BUFFER(native_thread_stack);
+    size_t stack_size = K_THREAD_STACK_SIZEOF(native_thread_stack);
+
+    /* In-place transfers may target application RAM or a local stack buffer. */
+    if (size && !(addr >= NATIVE_RAM_BASE && size <= NATIVE_RAM_SIZE &&
+                  addr - NATIVE_RAM_BASE <= NATIVE_RAM_SIZE - size) &&
+                !(addr >= stack && size <= stack_size && addr - stack <= stack_size - size)) {
+        return -EINVAL;
+    }
+
+    post.generation = atomic_get(&native_spi_generation);
+    memcpy(msg->payload, &post, sizeof(post));
+    msg->payload_len = sizeof(post);
+    return 0;
+}
+
+/* Reject queued descriptors from a previous application before touching RAM. */
+bool native_spi_acquire(uint32_t generation)
+{
+    atomic_inc(&native_api_busy);
+    if (atomic_get(&native_patch_handoff) ||
+        generation != (uint32_t)atomic_get(&native_spi_generation)) {
+        atomic_dec(&native_api_busy);
+        return false;
+    }
+    return true;
+}
+
+void native_spi_release(void)
+{
+    atomic_dec(&native_api_busy);
+}
+
 static int native_api_rtbus_post(uint8_t task_id, uint32_t ctx_id,
                                  const void *payload, uint32_t payload_len)
 {
@@ -41,6 +96,13 @@ static int native_api_rtbus_post(uint8_t task_id, uint32_t ctx_id,
         memcpy(msg.payload, payload, payload_len);
     }
 
+    if (task_id == RTBUS_TASK_RUNTIME_SPI) {
+        ret = native_prepare_spi_post(&msg);
+        if (ret) {
+            goto out;
+        }
+    }
+
     ret = k_msgq_put(&native_rtbus_post_msgq, &msg, K_NO_WAIT);
 
     if (ret == 0) {
@@ -58,6 +120,7 @@ out:
         ret = k_sem_take(&native_post_sem, K_FOREVER);
         if (ret == 0) {
             ret = native_post_status;
+            native_spi_wait = !ret && task_id == RTBUS_TASK_RUNTIME_SPI;
         }
     }
     return ret;
@@ -65,6 +128,16 @@ out:
 
 static int native_api_result_wait(uint32_t timeout_ms)
 {
+    /* Keep callbacks from re-entering SPI while CS is asserted and the
+     * task owns a buffer that may be on the native caller's stack. */
+    if (native_spi_wait) {
+        int ret = k_sem_take(&native_result_sem, timeout_ms == RTBUS_WAIT_FOREVER ?
+                             K_FOREVER : K_MSEC(timeout_ms));
+        if (!ret) {
+            native_spi_wait = false;
+        }
+        return ret;
+    }
     bool forever = timeout_ms == RTBUS_WAIT_FOREVER;
     int64_t deadline = k_uptime_get() + timeout_ms;
 

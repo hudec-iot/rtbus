@@ -9,5 +9,6 @@
 #include "runtime_ble_api.h"
 #include "runtime_diagnostics_api.h"
 #include "runtime_serial_api.h"
+#include "runtime_spi_api.h"
 
 #endif /* RUNTIME_API_H_ */

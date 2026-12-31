@@ -69,7 +69,28 @@ enum rtbus_task_id {
     RTBUS_TASK_CLI,
     RTBUS_TASK_RUNTIME_SERIAL,
     RTBUS_TASK_RUNTIME_BLE,
+    RTBUS_TASK_RUNTIME_SPI,
 };
+
+enum application_runtime_spi_eid {
+    APPLICATION_RUNTIME_SPI_EID_NONE = 0,
+    APPLICATION_RUNTIME_SPI_EID_TRANSFER,
+};
+
+#define APPLICATION_RUNTIME_SPI_TRANSFER \
+    APPLICATION_APP_EVT(APPLICATION_RUNTIME_SPI_EID_TRANSFER)
+
+struct application_spi_transfer_req {
+    uint32_t result_addr;
+    uint32_t hz;
+    uint32_t flags;
+    uint32_t data_addr;
+    uint32_t size;
+};
+
+#define RTBUS_SPI_CPHA 1U
+#define RTBUS_SPI_CPOL 2U
+#define RTBUS_SPI_LSB_FIRST 4U
 
 enum rtbus_cli_eid {
     RTBUS_CLI_EID_NONE = 0,

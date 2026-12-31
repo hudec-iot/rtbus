@@ -25,5 +25,10 @@
 #define CPIN19 19U
 #define CPIN20 20U
 #define CPIN21 21U
+#define SS CPIN10
+#define MOSI CPIN11
+#define MISO CPIN12
+#define SCK CPIN13
+
 #define CPIN48 48U
 #define CPIN49 49U

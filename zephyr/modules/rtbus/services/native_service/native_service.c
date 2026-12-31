@@ -281,6 +281,8 @@ static void native_service_force_stop_thread(void)
     k_msgq_purge(&native_event_msgq);
     k_sem_reset(&native_result_sem);
     k_sem_reset(&native_post_sem);
+    atomic_inc(&native_spi_generation);
+    native_spi_wait = false;
     native_post_status = 0;
     (void)k_event_clear(&native_wake_event, NATIVE_WAKE_ALL);
 }
